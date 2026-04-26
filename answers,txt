@@ -1,0 +1,167 @@
+Name: Thembo Livani
+Student ID: [YOUR STUDENT ID]
+Date: [TODAY'S DATE]
+26/4/2026
+================================================================================
+TASK 1: Build the Nyondo Stock Database
+================================================================================
+
+Commands run:
+- npm install better-sqlite3
+- node setup.js
+
+SQL Used to create tables:
+CREATE TABLE IF NOT EXISTS products (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    description TEXT,
+    price REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL,
+    password TEXT NOT NULL,
+    role TEXT DEFAULT 'attendant'
+);
+
+Insert statements used:
+INSERT INTO products (name, description, price) VALUES
+('Cement (bag)', 'Portland cement 50kg bag', 35000),
+('Iron Sheet 3m', 'Gauge 30 roofing sheet 3m long', 110000),
+('Paint 5L', 'Exterior wall paint white 5L', 60000),
+('Nails 1kg', 'Common wire nails 1kg pack', 12000),
+('Timber 2x4', 'Pine timber plank 2x4 per metre', 25000);
+
+INSERT INTO users (username, password, role) VALUES
+('admin', 'admin123', 'admin'),
+('fatuma', 'pass456', 'attendant'),
+('wasswa', 'pass789', 'manager');
+
+Output:
+Products table created with 5 products. Users table created with 3 users.
+
+================================================================================
+TASK 2: Database Queries
+================================================================================
+
+Query A: SELECT * FROM products
+Output: All 5 products with id, name, description, price
+
+Query B: SELECT name, price FROM products
+Output: Product names and prices only
+
+Query C: SELECT * FROM products WHERE price < 50000
+Output: Cement (35000), Nails (12000), Timber (25000)
+
+Query D: SELECT * FROM products WHERE name LIKE '%Sheet%'
+Output: Iron Sheet 3m
+
+Query E: SELECT COUNT(*) as total_products FROM products
+Output: 5
+
+Query F: SELECT AVG(price) as average_price FROM products
+Output: 48400
+
+Query G: SELECT id, username, role FROM users
+Output: admin (admin), fatuma (attendant), wasswa (manager)
+
+================================================================================
+TASK 3: SQL Injection Attacks
+================================================================================
+
+Attack 1 - Dump all products:
+Payload: searchProduct("' OR 1=1--")
+Query: SELECT * FROM products WHERE name LIKE '' OR 1=1--'
+Result: Returns ALL 5 products because OR 1=1 is always true, bypassing the filter.
+Why it worked: The attacker injected ' OR 1=1-- which made the WHERE clause always true.
+
+Attack 2 - Login bypass with no password:
+Payload: login("admin'--", "anything")
+Query: SELECT * FROM users WHERE username='admin'--' AND password='anything'
+Result: Returns admin user record without checking password.
+Why it worked: The -- comments out the rest of the query including password check.
+
+Attack 3 - Login bypass using OR always true:
+Payload: login("' OR '1'='1", "' OR '1'='1")
+Query: SELECT * FROM users WHERE username='' OR '1'='1' AND password='' OR '1'='1'
+Result: Returns first user in database (admin).
+Why it worked: OR '1'='1' is always true so the WHERE clause returns every user.
+
+Attack 4 - UNION attack (steal user data):
+Payload: searchProduct("' UNION SELECT id, username, password, role FROM users--")
+Query: SELECT * FROM products WHERE name LIKE '' UNION SELECT id,username,password,role FROM users--'
+Result: Returns all usernames and passwords from users table.
+Why it worked: UNION combines results from products table with results from users table.
+
+================================================================================
+TASK 4: Fixing Vulnerabilities - Parameterised Queries
+================================================================================
+
+SECURE searchProductSafe function:
+const query = `SELECT * FROM products WHERE name LIKE ?`;
+const rows = db.prepare(query).all(`%${name}%`);
+
+SECURE loginSafe function:
+const query = `SELECT * FROM users WHERE username = ? AND password = ?`;
+const row = db.prepare(query).get(username, password);
+
+Test outputs with secure functions:
+Test 1 (OR 1=1): [] (empty array - no results)
+Test 2 (UNION): [] (empty array - no results)
+Test 3 (admin'--): null (no login success)
+Test 4 (OR '1'='1): null (no login success)
+
+EXPLANATION: Why does using ? prevent injection?
+
+Parameterised queries (using ? placeholders) prevent SQL injection because they separate
+the SQL logic from the user-supplied data. When you use an f-string or template literal,
+the user input becomes part of the SQL command itself, allowing attackers to change the
+query structure. With parameterised queries, the database treats the user input as pure
+data, not executable code. The database compiles the SQL statement first with placeholders,
+then safely substitutes the user values later. This means even if an attacker types
+' OR 1=1--, it gets treated as a literal string value rather than SQL syntax.
+
+================================================================================
+TASK 5: Input Validation
+================================================================================
+
+Validation rules implemented:
+- Name: string, at least 2 chars, no < or ; characters
+- Price: positive number greater than 0
+- Username: string, no spaces, not empty
+- Password: string, at least 6 characters
+
+Test case outputs:
+1. searchProductSafe('cement') -> Returns matching product(s) [ACCEPTED]
+2. searchProductSafe('') -> Validation fails (too short) [REJECTED]
+3. searchProductSafe('<script>') -> Validation fails (contains <) [REJECTED]
+4. loginSafe('admin', 'admin123') -> Returns admin user [ACCEPTED]
+5. loginSafe('admin', 'ab') -> Validation fails (password too short) [REJECTED]
+6. loginSafe('ad min', 'pass123') -> Validation fails (space in username) [REJECTED]
+
+================================================================================
+COMMANDS USED THROUGHOUT THE LAB
+================================================================================
+
+Initial setup:
+npm init -y
+npm install better-sqlite3
+
+Running files:
+node setup.js
+node queries.js
+node vulnerable.js
+node secure.js
+
+Git commands:
+git init
+git add .
+git commit -m 'Task 1 complete - database setup'
+git commit -m 'Task 2 complete - queries'
+git commit -m 'Task 3 complete - attacks'
+git commit -m 'Task 4 complete - secure version'
+git commit -m 'Task 5 complete - validation'
+git push origin main
+
+
